@@ -2,7 +2,6 @@ import os
 from typing import cast
 
 import torch
-import wandb
 from rsl_rl.env.vec_env import VecEnv
 from torch import nn
 
@@ -91,26 +90,36 @@ class MotionTrackingOnPolicyRunner(MjlabOnPolicyRunner):
 
   def save(self, path: str, infos=None):
     super().save(path, infos)
-    policy_path = path.split("model")[0]
-    filename = policy_path.split("/")[-2] + ".onnx"
-    self.export_motion_policy_to_onnx(policy_path, filename)
-    self.export_policy_to_onnx(policy_path, "policy.onnx")
-    run_name: str = (
-      wandb.run.name if self.logger.logger_type == "wandb" and wandb.run else "local"
-    )  # type: ignore[assignment]
-    metadata = get_base_metadata(self.env.unwrapped, run_name)
-    motion_term = cast(
-      MotionCommand, self.env.unwrapped.command_manager.get_term("motion")
-    )
-    metadata.update(
-      {
-        "anchor_body_name": motion_term.cfg.anchor_body_name,
-        "body_names": list(motion_term.cfg.body_names),
-      }
-    )
-    attach_metadata_to_onnx(os.path.join(policy_path, filename), metadata)
-    if self.logger.logger_type in ["wandb"]:
-      wandb.save(policy_path + filename, base_path=os.path.dirname(policy_path))
-      if self.registry_name is not None:
-        wandb.run.use_artifact(self.registry_name)  # type: ignore
-        self.registry_name = None
+    try:
+      policy_path = path.split("model")[0]
+      filename = policy_path.split("/")[-2] + ".onnx"
+      self.export_motion_policy_to_onnx(policy_path, filename)
+      self.export_policy_to_onnx(policy_path, "policy.onnx")
+      run_name: str = "local"
+      if self.logger.logger_type == "wandb":
+        import wandb  # fmt: skip
+        run_name = (
+          wandb.run.name if wandb.run else "local"  # type: ignore[assignment]
+        )
+      metadata = get_base_metadata(self.env.unwrapped, run_name)
+      motion_term = cast(
+        MotionCommand, self.env.unwrapped.command_manager.get_term("motion")
+      )
+      metadata.update(
+        {
+          "anchor_body_name": motion_term.cfg.anchor_body_name,
+          "body_names": list(motion_term.cfg.body_names),
+        }
+      )
+      attach_metadata_to_onnx(os.path.join(policy_path, filename), metadata)
+      if self.logger.logger_type in ["wandb"]:
+        import wandb  # fmt: skip
+        wandb.save(policy_path + filename, base_path=os.path.dirname(policy_path))
+        if self.registry_name is not None:
+          wandb.run.use_artifact(self.registry_name)  # type: ignore
+          self.registry_name = None
+    except AttributeError as e:
+      if "as_onnx" in str(e):
+        print(f"[WARN] ONNX export unavailable (as_onnx not supported): {e}")
+      else:
+        raise

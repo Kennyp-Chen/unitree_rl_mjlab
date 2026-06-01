@@ -97,8 +97,38 @@ python scripts/train.py Unitree-G1-Tracking-No-State-Estimation --motion_file=sr
 ```
 
 Available tasks:
+  - Unitree-G1-Tracking
   - Unitree-G1-Tracking-No-State-Estimation
+  - Unitree-G1-23Dof-Tracking
   - Unitree-G1-23Dof-Tracking-No-State-Estimation
+
+</div>
+
+#### 2.3 Recovery Motion Imitation Training
+
+Train with enhanced termination recovery mechanisms. The recovery variants introduce:
+- **Delayed termination**: episodes are not immediately terminated on tracking failure; instead, a delay buffer allows the policy to recover
+- **Masked rewards**: per-step rewards exclude corrupted frames during the delay window, preventing the policy from exploiting terminal transitions
+- **Feet ground contact sensor**: enables foot-slip reward term for smoother recovery behavior
+
+Available recovery tasks (for both G1 and G1 23DOF):
+  - **Standard + Recovery** — `Unitree-G1-Tracking-Recovery`, `Unitree-G1-23Dof-Tracking-Recovery`
+  - **AMP + Recovery** — `Unitree-G1-Tracking-AMP-Recovery`, `Unitree-G1-23Dof-Tracking-AMP-Recovery`
+
+```bash
+# Standard tracking with recovery (recommended starting point)
+python scripts/train.py Unitree-G1-23Dof-Tracking-Recovery \
+  --motion_file=src/assets/motions/g1_23dof/dance1_subject2.npz \
+  --env.scene.num-envs=4096
+
+# AMP-based tracking with recovery (requires AMP motion data)
+python scripts/train.py Unitree-G1-23Dof-Tracking-AMP-Recovery \
+  --motion_file=src/assets/motions/g1_23dof/dance1_subject2.npz \
+  --env.scene.num-envs=4096
+```
+
+> [!NOTE]
+> Training logs default to local TensorBoard. To use W&B, append `--agent.logger=wandb` to the command.
 
 </div>
 
